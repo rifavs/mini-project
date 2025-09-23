@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+
+<!-- Header Card -->
+<div class="card">
+    <h2 class="card-header">Administrator Dashboard</h2>
+    <p>A high-level overview of the MediStock AI platform.</p>
+</div>
+
+<!-- === Admin Actions Card (THE FIX) === -->
+<div class="card">
+    <h3 class="card-header" style="border: none;">Admin Actions</h3>
+    <div class="action-links">
+        <a href="{% url 'add_shop' %}" class="btn btn-primary">Register a New Shop</a>
+        <a href="/admin/" class="btn btn-secondary">Advanced Data Management (Django Admin)</a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="stat-grid">
+    <div class="card stat-card"><h3>{{ total_shops }}</h3><p>Total Shops Registered</p></div>
+    <div class="card stat-card"><h3>{{ total_users }}</h3><p>Total System Users</p></div>
+    <div class="card stat-card"><h3>{{ total_medicines }}</h3><p>Total Medicines Managed</p></div>
+</div>
+
+<!-- Latest Feedback -->
+<div class="card">
+    <h3 class="card-header">Latest System-Wide Feedback</h3>
+    {% for feedback in all_feedback %}
+        <div class="feedback-item" style="border-bottom: 1px solid #eee; padding-bottom: 1rem; margin-bottom: 1rem;">
+            <p><strong>Rating:</strong> 
+                <span style="color: #ffc107;">
+                    {% for i in "x"|ljust:feedback.rating %}★{% endfor %}
+                    {% for i in "x"|ljust:feedback.get_rating_display|add:"-5"|make_list|slice:"-1:" %}☆{% endfor %}
+                </span>
+                <span style="float: right; color: #888;">{{ feedback.timestamp|date:"M d, Y" }}</span>
+            </p>
+            <p><strong>From:</strong> {{ feedback.customer.name }}</p>
+            <p><strong>For Shop:</strong> {{ feedback.shop.name }}</p>
+            <p>{{ feedback.comment|linebreaks }}</p>
+        </div>
+    {% empty %}
+        <div class="empty-state">
+            <p>No system-wide feedback has been submitted yet.</p>
+        </div>
+    {% endfor %}
+</div>
+
+<!-- Internal Styles -->
+<style>
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+    .stat-card { text-align: center; }
+    .stat-card h3 { font-size: 3rem; margin: 0; color: var(--primary-color); }
+    .action-links a {
+        margin-right: 1rem;
+        margin-top: 0.5rem;
+        display: inline-block; /* Ensures proper margin on mobile */
+    }
+    .btn-secondary {
+        background-color: #6c757d;
+    }
+    .btn-secondary:hover {
+        background-color: #5a6268;
+    }
+</style>
+{% endblock %}
