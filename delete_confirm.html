@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Confirm Delete{% endblock %}
+{% block content %}
+<div class="card">
+    <h2 class="card-header">Confirm Deletion</h2>
+    {% if medicine %}
+        <p>Are you sure you want to delete the medicine: <strong>"{{ medicine.name }}"</strong>?</p>
+    {% elif license %}
+        <p>Are you sure you want to delete the license: <strong>"{{ license.name }}"</strong>?</p>
+    {% endif %}
+    <p>This action cannot be undone.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, Confirm Delete</button>
+        <a href="{% url 'shop_owner_dashboard' %}" class="btn" style="background-color: #6c757d; color: white;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

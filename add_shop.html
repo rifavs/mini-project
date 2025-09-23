@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Register New Shop{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <h2 class="card-header">Register a New Medical Shop</h2>
+        <p>Use this form to add a new shop and assign an owner from the list of registered 'Customer' users.</p>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">Register Shop</button>
+        </form>
+    </div>
+{% endblock %}
