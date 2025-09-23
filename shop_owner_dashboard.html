@@ -1,0 +1,249 @@
+{% extends 'base.html' %}
+{% load custom_filters %}
+{% block title %}{{ shop.name }} Dashboard{% endblock %}
+{% block content %}
+
+<!-- === HEADER CARD === -->
+<div class="card">
+    <div class="header-grid">
+        <div class="header-text">
+            <h2 class="card-header" style="border:none; padding:0;">{{ shop.name }} Mission Control</h2>
+            <p style="margin: 0.5rem 0 0 0;">Welcome, {{ request.user.username }}! Here are your quick actions and management links.</p>
+        </div>
+        <div class="header-actions">
+            <!-- This is your custom "Create New Bill" button -->
+            <a href="{% url 'create_sale' %}" class="btn btn-primary btn-lg">&#43; Create New Bill / Sale</a>
+        </div>
+    </div>
+    <hr style="margin-top: 1.5rem; margin-bottom: 1rem;">
+    <div class="management-links">
+        <!-- These are your custom management links -->
+        <a href="{% url 'customer_list' %}" class="btn-link">Manage Customers</a> |
+        <a href="{% url 'chat:shop_owner_inbox' %}" class="btn-link">View Messages</a> |
+        <a href="{% url 'view_feedback' %}" class="btn-link">View Customer Feedback</a> |
+        <a href="{% url 'sales_history' %}" class="btn-link">View Sales History</a> |
+    </div>
+</div>
+
+<!-- === ANIMATED STAT CARD GRID === -->
+<div class="dashboard-grid">
+    <div class="stat-card">
+        <span class="stat-title">Total Medicine Types</span>
+        <span class="stat-value" id="total-meds-value">{{ total_medicines_count }}</span>
+        <a href="#inventory" class="stat-link">View Inventory &rarr;</a>
+    </div>
+
+    <div class="stat-card {% if low_stock_count > 0 %}is-alert{% endif %}">
+        <span class="stat-title">Low Stock Items</span>
+        <span class="stat-value" id="low-stock-value">{{ low_stock_count }}</span>
+        <a href="#alerts" class="stat-link">Action Required &rarr;</a>
+    </div>
+
+    <div class="stat-card {% if expiring_soon_count > 0 %}is-danger{% endif %}">
+        <span class="stat-title">Expiring Medicines</span>
+        <span class="stat-value" id="expiring-meds-value">{{ expiring_soon_count }}</span>
+        <a href="#alerts" class="stat-link">Action Required &rarr;</a>
+    </div>
+
+    <div class="stat-card {% if refill_alerts_count > 0 %}is-alert{% endif %}">
+        <span class="stat-title">Customer Refills Due</span>
+        <span class="stat-value" id="refills-value">{{ refill_alerts_count }}</span>
+        <a href="{% url 'customer_list' %}" class="stat-link">Manage Customers &rarr;</a>
+    </div>
+
+    <div class="stat-card {% if expiring_licenses_count > 0 %}is-danger{% endif %}">
+        <span class="stat-title">Expiring Licenses</span>
+        <span class="stat-value" id="licenses-value">{{ expiring_licenses_count }}</span>
+        <a href="#licenses" class="stat-link">Action Required &rarr;</a>
+    </div>
+</div>
+
+<!-- === VISUALIZATIONS & ALERTS ROW === -->
+<div class="dashboard-grid" style="grid-template-columns: 1fr 1.2fr; align-items: flex-start;">
+    <!-- Inventory Status Chart -->
+    <div class="card">
+        <h3 class="card-header">Inventory Status</h3>
+        <div class="chart-container">
+            <canvas id="inventoryChart"></canvas>
+        </div>
+    </div>
+    <!-- Combined Alerts Card (using your original alert logic) -->
+    <div id="alerts" class="card">
+        <h3 class="card-header">Priority Alerts</h3>
+        {% if low_stock_medicines or expiring_medicines or expiring_licenses or refill_alerts %}
+            <!-- This section is taken directly from your code -->
+            {% if expiring_medicines %}<div class="alert-card alert-danger"><h3>🗓️ Expiring Medicines</h3><ul>{% for med in expiring_medicines %}<li><strong>{{ med.name }}</strong> - {% if med.days_until_expiry < 0 %}Expired {{ med.days_until_expiry|abs }} days ago!{% else %}Expires in {{ med.days_until_expiry }} days.{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+            {% if expiring_licenses %}<div class="alert-card alert-danger" style="margin-top:1rem;"><h3>📜 Expiring Licenses</h3><ul>{% for lic in expiring_licenses %}<li><strong>{{ lic.name }}</strong> - Expires in {{ lic.days_until_expiry }} days.</li>{% endfor %}</ul></div>{% endif %}
+            {% if refill_alerts %}<div class="alert-card alert-warning" style="margin-top:1rem;"><h3>🔄 Customer Refill Reminders</h3><ul>{% for alert in refill_alerts %}<li><strong>{{ alert.customer.name }}</strong> needs a refill for <strong>{{ alert.medicine.name }}</strong>. <a href="{% url 'customer_detail' alert.customer.pk %}" class="btn-link">View</a></li>{% endfor %}</ul></div>{% endif %}
+            {% if low_stock_medicines %}<div class="alert-card alert-warning" style="margin-top:1rem;"><h3>⚠️ Low Stock Alerts</h3><ul>{% for med in low_stock_medicines %}<li><strong>{{ med.name }}</strong> - Only {{ med.stock_level }} units left!</li>{% endfor %}</ul></div>{% endif %}
+        {% else %}
+            <div class="empty-state" style="border: none; padding: 1rem 0;">
+                <p>👍 All clear! No priority alerts at the moment.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+
+<!-- === MEDICINE INVENTORY (Your Original Code) === -->
+<div id="inventory" class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 class="card-header" style="border: none; padding: 0;">Medicine Inventory</h3>
+        <a href="{% url 'add_medicine' %}" class="btn btn-primary">+ Add New Medicine</a>
+    </div>
+
+    <form method="get" action="{% url 'shop_owner_dashboard' %}">
+        <div style="display: flex; gap: 10px;">
+            <input type="text" name="q" placeholder="Search by name or manufacturer..." value="{{ request.GET.q }}">
+            <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+    </form>
+    
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr><th>Name</th><th>Stock</th><th>Price</th><th>Expiry Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for med in medicines %}
+                    <tr class="{% if med.is_expiring_soon %}table-row-danger{% elif med.is_low_stock %}table-row-warning{% endif %}">
+                        <td>{{ med.name }}</td>
+                        <td>{{ med.stock_level }}</td>
+                        <td>${{ med.price }}</td>
+                        <td>{{ med.expiry_date|date:"Y-m-d" }} ({{ med.days_until_expiry }} days)</td>
+                        <td>
+                            <a href="{% url 'update_medicine' med.pk %}" class="btn-link">Edit</a> |
+                            <a href="{% url 'delete_medicine' med.pk %}" class="btn-link" style="color: var(--danger-color);">Delete</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not medicines and not request.GET.q %}
+    <div class="empty-state">
+        <p>Your inventory is empty. Click "+ Add New Medicine" to get started!</p>
+    </div>
+    {% elif not medicines and request.GET.q %}
+    <div class="empty-state">
+        <p>No medicines found for your search query: "{{ request.GET.q }}"</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- === LICENSE MANAGEMENT (Your Original Code) === -->
+<div id="licenses" class="card">
+    <!-- ... Your full license management table and header ... -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 class="card-header" style="border: none; padding: 0;">License Management</h3>
+        <a href="{% url 'add_license' %}" class="btn btn-primary">+ Add New License</a>
+    </div>
+    <div class="table-wrapper">
+        <table class="data-table">
+             <thead>
+                <tr><th>License Name</th><th>Number</th><th>Expiry Date</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for lic in licenses %}
+                    <tr class="{% if lic.is_expiring_soon %}table-row-danger{% endif %}">
+                        <td>{{ lic.name }}</td>
+                        <td>{{ lic.license_number }}</td>
+                        <td>{{ lic.expiry_date|date:"Y-m-d" }}</td>
+                        <td>{{ lic.days_until_expiry }} days left</td>
+                        <td>
+                            <a href="{% url 'update_license' lic.pk %}" class="btn-link">Edit</a> |
+                            <a href="{% url 'delete_license' lic.pk %}" class="btn-link" style="color: var(--danger-color);">Delete</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+     {% if not licenses %}
+    <div class="empty-state">
+        <p>You haven't added any licenses yet. Click "+ Add New License" to track them.</p>
+    </div>
+    {% endif %}
+</div>
+
+
+<!-- Add some custom styles for your header -->
+<style>
+    .header-grid { display: flex; justify-content: space-between; align-items: center; }
+    .header-actions .btn-lg { padding: 1rem 2rem; font-size: 1.1rem; }
+    .management-links a { margin-right: 1.5rem; font-weight: 500;}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- 2. The safe data island for our chart -->
+{{ chart_data|json_script:"chart-data-json" }}
+
+<!-- 3. Your custom script -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- Animated Number Counter ---
+        function animateValue(obj, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                obj.innerHTML = Math.floor(progress * (end - start) + start);
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // Animate all stat values using the 'default' filter for safety
+        animateValue(document.getElementById('total-meds-value'), 0, {{ total_medicines_count|default:0 }}, 1000);
+        animateValue(document.getElementById('low-stock-value'), 0, {{ low_stock_count|default:0 }}, 1200);
+        animateValue(document.getElementById('expiring-meds-value'), 0, {{ expiring_soon_count|default:0 }}, 1300);
+        animateValue(document.getElementById('refills-value'), 0, {{ refill_alerts_count|default:0 }}, 1400);
+        animateValue(document.getElementById('licenses-value'), 0, {{ expiring_licenses_count|default:0 }}, 1500);
+
+        // --- Inventory Donut Chart (using the safe json_script method) ---
+        const ctx = document.getElementById('inventoryChart').getContext('2d');
+        const chartDataElement = document.getElementById('chart-data-json');
+        
+        if (ctx && chartDataElement) {
+            const chartData = JSON.parse(chartDataElement.textContent);
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: 'Inventory Status',
+                        data: chartData.data,
+                        backgroundColor: [
+                            '#145369', // Primary Color for "In Stock"
+                            '#f9a826'  // Accent Color for "Low Stock"
+                        ],
+                        borderColor: [ '#ffffff', '#ffffff' ],
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    size: 14,
+                                    family: "'Inter', sans-serif"
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+</script>
+
+{% endblock %}```
